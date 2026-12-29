@@ -1,0 +1,6 @@
+# Format: URL | tujuan pengguna | target pengguna   (ubah sesuai kebutuhan; baris diawali # diabaikan)
+https://elok.ugm.ac.id/ | Masuk ke platform e-learning dan membuka mata kuliah yang diikuti. | Mahasiswa dan dosen Universitas Gadjah Mada.
+https://www.canva.com/ | Memahami layanan Canva lalu mendaftar atau mulai membuat desain. | Pengguna umum, pelajar, dan pelaku usaha yang ingin membuat desain grafis.
+https://www.tokopedia.com/ | Mencari dan membeli produk, atau melihat promo. | Pembeli daring di Indonesia.
+https://www.komdigi.go.id/ | Mencari informasi, berita, dan layanan Kementerian Komunikasi dan Digital. | Masyarakat umum, media, dan pemangku kepentingan sektor digital.
+https://github.com/ | Memahami layanan GitHub lalu mendaftar atau masuk ke akun. | Pengembang perangkat lunak dan tim teknologi.

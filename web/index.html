@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Evaluasi Heuristik Nielsen · Konsensus Multi-MLLM</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --ink: #1d2433; --muted: #5d6677; --line: #e2e5ea;
+    --accent: #c2410c; --accent-soft: #fff1ea; --pos: #c2410c; --neg: #9aa3b2; --bar: #d8dce3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header.top { padding: 18px 28px 10px; }
+  header.top h1 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+  header.top p { margin: 4px 0 0; color: var(--muted); }
+  nav.tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 28px 14px; }
+  nav.tabs button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 14px;
+    font: inherit; cursor: pointer; color: var(--ink); }
+  nav.tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  main { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr); gap: 18px; padding: 0 28px 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .viewer { padding: 14px; align-self: start; position: sticky; top: 12px; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--card); padding: 6px 12px; font: inherit; cursor: pointer; color: var(--muted); }
+  .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .meta { color: var(--muted); font-size: 12.5px; }
+  .meta a { color: var(--muted); }
+  .stage { position: relative; width: 100%; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
+  .stage img { display: block; width: 100%; height: auto; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .box { fill: rgba(194, 65, 12, 0.06); stroke: var(--accent); stroke-width: 2.5; }
+  .box.dim { stroke: #7c8596; fill: rgba(124, 133, 150, 0.05); stroke-dasharray: 6 4; }
+  .box.hot { fill: rgba(194, 65, 12, 0.18); stroke-width: 4; }
+  .tag rect { fill: var(--accent); } .tag.dim rect { fill: #7c8596; }
+  .tag text { fill: #fff; font: 600 15px system-ui, sans-serif; }
+  .side { padding: 14px 14px 6px; align-self: start; }
+  .side h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 2px 4px 8px; }
+  .hrow { display: grid; grid-template-columns: 50px 1fr 92px 44px; align-items: center; gap: 8px; padding: 7px 8px;
+    border-radius: 8px; cursor: pointer; }
+  .hrow:hover { background: #f6f7f9; }
+  .hrow.on { background: var(--accent-soft); }
+  .hcode { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hcode .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--neg); margin-right: 5px; vertical-align: 1px; }
+  .hrow.pos .hcode .dot { background: var(--pos); }
+  .hname { font-size: 13px; color: var(--ink); }
+  .hrow:not(.pos) .hname { color: var(--muted); }
+  .pbar { position: relative; height: 8px; background: var(--bar); border-radius: 4px; }
+  .pbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--neg); }
+  .hrow.pos .pbar i { background: var(--pos); }
+  .pbar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+  .votes { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12.5px; }
+  .detail { border-top: 1px solid var(--line); margin-top: 8px; padding: 12px 6px 8px; }
+  .detail h3 { margin: 0 0 2px; font-size: 15px; }
+  .detail .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
+  table.grid { border-collapse: separate; border-spacing: 3px; font-size: 12px; margin-bottom: 12px; }
+  table.grid th { font-weight: 500; color: var(--muted); padding: 0 4px; text-align: center; }
+  table.grid th.row { text-align: right; }
+  table.grid td { width: 30px; height: 20px; border-radius: 4px; background: #eef0f3; }
+  table.grid td.y { background: var(--accent); }
+  .loc { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; }
+  .loc.hot { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .loc .head { display: flex; gap: 8px; align-items: baseline; }
+  .loc .num { background: var(--accent); color: #fff; border-radius: 6px; padding: 0 6px; font-weight: 700; font-size: 12px; }
+  .loc .num.none { background: #7c8596; }
+  .loc .el { font-weight: 600; }
+  .find { margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--line); font-size: 13px; }
+  .chip { display: inline-block; font-size: 11.5px; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; margin-right: 4px; color: var(--muted); }
+  .find p { margin: 3px 0; }
+  details.more summary { cursor: pointer; color: var(--accent); font-size: 12.5px; margin-top: 7px; }
+  .find .lbl { color: var(--muted); }
+  .empty { color: var(--muted); font-size: 13px; padding: 4px 2px 10px; }
+  footer { padding: 0 28px 28px; color: var(--muted); font-size: 12.5px; }
+  footer strong { color: var(--ink); }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Evaluasi Heuristik Nielsen Berbasis Konsensus Multi-MLLM</h1>
+  <p>Prototipe demonstrasi · Qwen3-VL-4B, Gemma 3 4B, dan Phi-4-multimodal (18 konfigurasi) digabung oleh agregator regresi logistik</p>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<main>
+  <section class="card viewer">
+    <div class="toolbar">
+      <div class="seg" id="mode">
+        <button data-m="agg" class="on">Keputusan agregator</button>
+        <button data-m="all">Semua temuan model</button>
+      </div>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="stage" id="stage"><img id="shot" alt=""><svg id="ov" viewBox="0 0 1280 800" preserveAspectRatio="none"></svg></div>
+  </section>
+  <aside class="card side">
+    <h2>Heuristik · peluang agregator · suara</h2>
+    <div id="hlist"></div>
+    <div class="detail" id="detail"></div>
+  </aside>
+</main>
+<footer id="foot"></footer>
+
+<script src="data.js"></script>
+<script>
+const D = window.DEMO, CFG = D.meta.konfigurasi, TAU = D.meta.ambang, TAUS = String(TAU).replace('.', ',');
+const MODELS = Object.keys(D.meta.model_label);
+let cur = 0, sel = null, mode = "agg", hot = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const pct = p => (p * 100).toFixed(0) + "%";
+
+function tabs() {
+  $("tabs").innerHTML = D.screens.map((s, i) =>
+    `<button class="${i === cur ? "on" : ""}" data-i="${i}">${esc(s.judul.split(":")[0])} · ${s.id.split("_")[1]}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { cur = +b.dataset.i; sel = null; hot = null; render(); });
+}
+
+function shown(s) {      // heuristik yang kotaknya ditampilkan
+  if (sel) return s.heuristik.filter(h => h.h === sel);
+  return s.heuristik.filter(h => mode === "agg" ? h.positif : h.suara > 0);
+}
+
+function overlay(s) {
+  let svg = "";
+  for (const h of shown(s)) {
+    const dim = mode === "agg" && !h.positif;
+    h.lokasi.filter(l => l.box).forEach((l, k) => {
+      const b = l.box, id = `${h.h}-${k}`, label = sel ? String(k + 1) : h.h;
+      const isHot = hot === id;
+      svg += `<g data-id="${id}"><rect class="box ${dim ? "dim" : ""} ${isHot ? "hot" : ""}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="3"/>` +
+             `<g class="tag ${dim ? "dim" : ""}"><rect x="${b.x}" y="${Math.max(0, b.y - 22)}" width="${12 + label.length * 10}" height="20" rx="4"/>` +
+             `<text x="${b.x + 6}" y="${Math.max(0, b.y - 22) + 15}">${label}</text></g></g>`;
+    });
+  }
+  $("ov").innerHTML = svg;
+  $("ov").querySelectorAll("g[data-id]").forEach(g => {
+    g.onmouseenter = () => { hot = g.dataset.id; if (!sel) sel = g.dataset.id.split("-")[0]; render(false); };
+  });
+}
+
+function hlist(s) {
+  $("hlist").innerHTML = s.heuristik.map(h => `
+    <div class="hrow ${h.positif ? "pos" : ""} ${sel === h.h ? "on" : ""}" data-h="${h.h}" title="${esc(h.nama)}">
+      <div class="hcode"><span class="dot"></span>${h.h}</div>
+      <div class="hname">${esc(h.nama)}</div>
+      <div class="pbar"><i style="width:${pct(h.peluang)}"></i><b style="left:${pct(TAU)}"></b></div>
+      <div class="votes">${pct(h.peluang)}<br>${h.suara}/18</div>
+    </div>`).join("");
+  $("hlist").querySelectorAll(".hrow").forEach(r => r.onclick = () => {
+    sel = sel === r.dataset.h ? null : r.dataset.h; hot = null; render();
+  });
+}
+
+function findHtml(t) {
+  return `<div class="find">
+    <span class="chip">${esc(D.meta.model_label[t.konfigurasi.split("|")[0]])}</span><span class="chip">${esc(t.konfigurasi.split("|").slice(1).join(" · "))}</span>${t.severity != null ? `<span class="chip">severity ${esc(t.severity)}</span>` : ""}
+    <p><span class="lbl">Elemen:</span> ${esc(t.elemen)}</p>
+    <p><span class="lbl">Alasan:</span> ${esc(t.alasan)}</p>
+    ${t.saran ? `<p><span class="lbl">Saran:</span> ${esc(t.saran)}</p>` : ""}</div>`;
+}
+
+function detail(s) {
+  if (!sel) {
+    const pos = s.heuristik.filter(h => h.positif).map(h => h.h);
+    $("detail").innerHTML = `<div class="empty">Agregator menandai <b>${pos.length ? pos.join(", ") : "tidak ada heuristik"}</b>
+      (ambang peluang ${TAUS}). Klik satu heuristik untuk melihat suara tiap konfigurasi dan temuan per elemen.</div>`;
+    return;
+  }
+  const h = s.heuristik.find(x => x.h === sel);
+  const cols = [["farias", "zs"], ["farias", "fs"], ["farias", "cot"], ["farias_instrumen", "zs"], ["farias_instrumen", "fs"], ["farias_instrumen", "cot"]];
+  const grid = `<table class="grid"><tr><th></th><th colspan="3">farias</th><th colspan="3">farias_instrumen</th></tr>
+    <tr><th></th>${cols.map(c => `<th>${c[1].toUpperCase().replace("COT", "CoT")}</th>`).join("")}</tr>` +
+    MODELS.map(m => `<tr><th class="row">${D.meta.model_label[m]}</th>${cols.map(c =>
+      `<td class="${h.suara_konfigurasi[`${m}|${c[0]}|${c[1]}`] ? "y" : ""}" title="${m}|${c[0]}|${c[1]}"></td>`).join("")}</tr>`).join("") + `</table>`;
+  let n = 0;
+  const locs = h.lokasi.map((l, k) => {
+    const id = `${h.h}-${k}`, num = l.box ? String(++n) : "–";
+    return `<div class="loc ${hot === id ? "hot" : ""}" data-id="${id}">
+      <div class="head"><span class="num ${l.box ? "" : "none"}">${num}</span>
+        <span class="el">${l.box ? esc(l.elemen_dom) : "Tidak dapat dipetakan ke elemen (tingkat halaman)"}</span>
+        <span class="meta">${l.temuan.length} temuan</span></div>
+      ${l.temuan.slice(0, 2).map(findHtml).join("")}
+      ${l.temuan.length > 2 ? `<details class="more"><summary>Tampilkan ${l.temuan.length - 2} temuan lainnya</summary>${l.temuan.slice(2).map(findHtml).join("")}</details>` : ""}
+    </div>`;
+  }).join("");
+
+  $("detail").innerHTML = `<h3>${h.h} · ${esc(h.nama)}</h3>
+    <div class="sub">Peluang agregator ${pct(h.peluang)} (${h.positif ? "≥" : "<"} ambang ${TAUS}) · dilaporkan oleh ${h.suara} dari 18 konfigurasi</div>
+    ${grid}${locs || '<div class="empty">Tidak ada konfigurasi yang melaporkan heuristik ini.</div>'}`;
+  $("detail").querySelectorAll(".loc").forEach(el => {
+    el.onmouseenter = () => { hot = el.dataset.id; overlay(s); };
+    el.onmouseleave = () => { hot = null; overlay(s); };
+  });
+}
+
+function render(full = true) {
+  const s = D.screens[cur];
+  if (full) tabs();
+  $("shot").src = s.gambar; $("shot").alt = s.judul;
+  $("meta").innerHTML = `${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a> · ` : ""}${esc(s.pengambilan)}` +
+    (s.gagal_urai.length ? ` · ${s.gagal_urai.length} keluaran gagal urai` : "");
+  overlay(s); hlist(s); detail(s);
+}
+
+$("mode").querySelectorAll("button").forEach(b => b.onclick = () => {
+  mode = b.dataset.m; $("mode").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); render();
+});
+const hp = D.meta.hiperparameter;
+$("foot").innerHTML = `<strong>Catatan:</strong> hasil diproses sebelumnya (${esc(D.meta.dibuat)}) dengan pipeline yang sama seperti eksperimen skripsi.
+  Agregator: ${esc(hp.fitur)}, indikator heuristik ${hp.heuristik ? "ya" : "tidak"}, C = ${String(hp.C).replace('.', ',')}, ambang ${TAUS}, dilatih pada label ${esc(D.meta.label_agregator)}.
+  Penandaan lokasi elemen adalah prototipe (pencocokan deskripsi elemen dari keluaran model dengan elemen DOM) dan akurasinya belum dievaluasi.`;
+render();
+</script>
+</body>
+</html>
